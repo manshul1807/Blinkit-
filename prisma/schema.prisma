@@ -1,0 +1,173 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  // For production on serverless platforms (e.g. Vercel), SQLite files do not
+  // persist - switch provider to "postgresql" and point DATABASE_URL at a
+  // hosted Postgres instance (e.g. Neon or Supabase free tier), then run
+  // `prisma migrate deploy`. See SETUP.md.
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum PersonName {
+  MOM
+  DAD
+}
+
+enum MarkerCategory {
+  CARDIOVASCULAR
+  METABOLIC
+  RESPIRATORY
+  SLEEP
+  PAIN
+  WELLNESS
+}
+
+enum MealType {
+  BREAKFAST
+  LUNCH
+  DINNER
+  SNACK
+}
+
+enum EntrySource {
+  MANUAL
+  WHATSAPP
+}
+
+enum MedicineFrequency {
+  DAILY
+  AS_NEEDED
+  WEEKLY
+}
+
+enum TimeOfDay {
+  MORNING
+  AFTERNOON
+  EVENING
+  NIGHT
+}
+
+enum AdherenceStatus {
+  TAKEN
+  MISSED
+  SKIPPED
+}
+
+model Person {
+  id              String   @id @default(cuid())
+  name            PersonName @unique
+  displayName     String
+  dateOfBirth     DateTime?
+  heightCm        Float?
+  targetWeightKg  Float?
+  notes           String?
+  whatsappNumber  String?
+
+  healthReadings  HealthReading[]
+  medicines       Medicine[]
+  medicineLogs    MedicineLog[]
+  dietEntries     DietEntry[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model MarkerType {
+  id                String         @id @default(cuid())
+  key               String         @unique
+  label             String
+  unit              String
+  category          MarkerCategory
+  normalRangeLow    Float?
+  normalRangeHigh   Float?
+  hasSecondaryValue Boolean        @default(false)
+  secondaryLabel    String?
+  secondaryUnit     String?
+  sortOrder         Int            @default(0)
+  isActive          Boolean        @default(true)
+
+  readings HealthReading[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model HealthReading {
+  id             String   @id @default(cuid())
+  personId       String
+  person         Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
+  markerTypeId   String
+  markerType     MarkerType @relation(fields: [markerTypeId], references: [id], onDelete: Restrict)
+
+  value          Float
+  secondaryValue Float?
+  context        String?
+  note           String?
+
+  recordedAt DateTime    @default(now())
+  source     EntrySource @default(MANUAL)
+
+  createdAt DateTime @default(now())
+
+  @@index([personId, markerTypeId, recordedAt])
+}
+
+model Medicine {
+  id         String            @id @default(cuid())
+  personId   String
+  person     Person            @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  name       String
+  dosage     String
+  purposeTag String
+  frequency  MedicineFrequency @default(DAILY)
+  timesOfDay String // comma-separated TimeOfDay values, e.g. "MORNING,EVENING"
+  isActive   Boolean           @default(true)
+  notes      String?
+
+  logs MedicineLog[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model MedicineLog {
+  id         String   @id @default(cuid())
+  personId   String
+  person     Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
+  medicineId String
+  medicine   Medicine @relation(fields: [medicineId], references: [id], onDelete: Cascade)
+
+  scheduledFor DateTime
+  timeOfDay    TimeOfDay
+  status       AdherenceStatus @default(TAKEN)
+  source       EntrySource     @default(MANUAL)
+  note         String?
+
+  createdAt DateTime @default(now())
+
+  @@index([personId, medicineId, scheduledFor])
+  @@unique([medicineId, scheduledFor, timeOfDay])
+}
+
+model DietEntry {
+  id       String   @id @default(cuid())
+  personId String
+  person   Person   @relation(fields: [personId], references: [id], onDelete: Cascade)
+
+  date          DateTime
+  mealType      MealType
+  description   String
+  isHighProtein Boolean  @default(false)
+  source        EntrySource @default(MANUAL)
+
+  createdAt DateTime @default(now())
+
+  @@index([personId, date, mealType])
+}
