@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Order History{% endblock %}
+{% block content %}
+<h1>Order History</h1>
+
+{% if not cycles %}
+<p>No completed orders yet. Once you mark a draft list as "Ordered" it will
+show up here, and the cadence engine will start learning from it.</p>
+{% else %}
+{% for cycle in cycles %}
+<section class="history-cycle">
+    <h3>{{ cycle.ordered_at.strftime("%Y-%m-%d %H:%M") if cycle.ordered_at else "—" }}
+        <span class="badge">{{ cycle.status }}</span></h3>
+    <ul>
+    {% for li in cycle.line_items %}
+        <li class="{{ 'unconfirmed' if not li.confirmed }}">
+            {{ li.item.canonical_name }}
+            — qty {{ li.actual_quantity if li.actual_quantity is not none else li.suggested_quantity }} {{ li.item.unit }}
+            {% set p = li.actual_price if li.actual_price is not none else li.suggested_price %}
+            {% if p is not none %} @ ₹{{ "%.2f"|format(p) }}{% endif %}
+            <span class="badge badge-{{ li.source }}">{{ li.source }}</span>
+            {% if not li.confirmed %}<em>(removed)</em>{% endif %}
+        </li>
+    {% endfor %}
+    </ul>
+</section>
+{% endfor %}
+{% endif %}
+{% endblock %}

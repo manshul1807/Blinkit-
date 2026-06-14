@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Draft Shopping List{% endblock %}
+{% block content %}
+<h1>Draft Shopping List</h1>
+
+{% if not line_items %}
+<p>No items yet. Add something below - or wait until you've recorded a
+couple of completed orders, after which the system will start predicting
+items that are "due".</p>
+{% else %}
+<table>
+<thead>
+<tr>
+    <th></th>
+    <th>Item</th>
+    <th>Category</th>
+    <th>Qty</th>
+    <th>Unit</th>
+    <th>Price (₹)</th>
+    <th>Source</th>
+    <th></th>
+    <th></th>
+</tr>
+</thead>
+<tbody>
+{% for li in line_items %}
+<tr class="{{ 'unconfirmed' if not li.confirmed }}">
+    <td>
+        <input form="li-{{ li.id }}-toggle" type="checkbox" name="confirmed"
+               onchange="this.form.requestSubmit()" {% if li.confirmed %}checked{% endif %}>
+    </td>
+    <td>
+        {{ li.item.canonical_name }}
+        {% if li.item.needs_review %}<span class="badge badge-review">needs review</span>{% endif %}
+    </td>
+    <td>{{ li.item.category or "" }}</td>
+    <td><input form="li-{{ li.id }}-update" type="number" step="0.1" min="0" name="quantity"
+                value="{{ li.suggested_quantity }}" class="qty"></td>
+    <td>{{ li.item.unit }}</td>
+    <td><input form="li-{{ li.id }}-update" type="number" step="0.01" min="0" name="price"
+                value="{{ li.suggested_price if li.suggested_price is not none else '' }}"
+                placeholder="—" class="price"></td>
+    <td><span class="badge badge-{{ li.source }}">{{ li.source }}</span></td>
+    <td><button form="li-{{ li.id }}-update" type="submit">Save</button></td>
+    <td><button form="li-{{ li.id }}-delete" type="submit" class="danger">Remove</button></td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+
+{% for li in line_items %}
+<form id="li-{{ li.id }}-toggle" method="post" action="/cycles/{{ cycle.id }}/line-items/{{ li.id }}/toggle"></form>
+<form id="li-{{ li.id }}-update" method="post" action="/cycles/{{ cycle.id }}/line-items/{{ li.id }}/update"></form>
+<form id="li-{{ li.id }}-delete" method="post" action="/cycles/{{ cycle.id }}/line-items/{{ li.id }}/delete"></form>
+{% endfor %}
+
+<p class="total"><strong>Estimated total: ₹{{ "%.2f"|format(total) }}</strong>
+<small>(unconfirmed items excluded; price is last-known, not live)</small></p>
+{% endif %}
+
+<h2>Add an item</h2>
+<form method="post" action="/cycles/{{ cycle.id }}/items" class="inline-form">
+    <select name="item_id" required>
+        <option value="" disabled selected>Choose item…</option>
+        {% for item in items_for_select %}
+        <option value="{{ item.id }}">{{ item.canonical_name }}{% if item.category %} ({{ item.category }}){% endif %}</option>
+        {% endfor %}
+    </select>
+    <input type="number" step="0.1" min="0" name="quantity" value="1" class="qty">
+    <button type="submit">Add to list</button>
+</form>
+<p><a href="/catalog">Manage item catalog / add brand-new items</a></p>
+
+{% if line_items %}
+<form method="post" action="/cycles/{{ cycle.id }}/mark-ordered"
+      onsubmit="return confirm('Mark this list as ordered? This finalizes the cycle, records what was ordered for learning, and starts a fresh draft.');">
+    <button type="submit" class="primary">Mark as Ordered</button>
+</form>
+{% endif %}
+{% endblock %}
