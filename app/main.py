@@ -6,7 +6,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app.auth import RedirectException, redirect_exception_handler
 from app.config import settings
-from app.routers import dashboard
+from app.routers import dashboard, webhooks
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -17,6 +17,7 @@ def create_app() -> FastAPI:
     app.add_exception_handler(RedirectException, redirect_exception_handler)
     app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
     app.include_router(dashboard.router)
+    app.include_router(webhooks.router)
     return app
 
 
